@@ -144,11 +144,11 @@ class XtreemProvider(IPTVProcessor):
 		for groupItem in groups.values():
 			examples.append(groupItem[0])
 			if groupItem[1]:  # don't create the bouquet if there are no services
-				bfilename = self.cleanFilename(f"{bouquet_prefix}.m3uiptv.{self.scheme}.{groupItem[0]}.tv")
+				bfilename = self.cleanFilename(f"{bouquet_prefix}.m3uiptv.{self.scheme}.{groupItem[0]}.{self.bouquet_ext}")
 				if groupItem[0] in blacklist:
 					self.removeBouquet(bfilename)  # remove blacklisted bouquet if already exists
 					continue
-				if self.create_bouquets_strategy == 3:
+				if self.link_group_bouquets:
 					srefs_for_main.append(f'1:7:1:0:0:0:0:0:0:0:FROM BOUQUET "{bfilename}" ORDER BY bouquet')
 				services = []
 				service_list = groupItem[1]
@@ -173,8 +173,8 @@ class XtreemProvider(IPTVProcessor):
 					provider_name_for_titles = provider_name_for_titles.upper()
 				db.addOrUpdateBouquet(provider_name_for_titles + " - " + groupItem[0], bfilename, services, False)
 
-		if self.create_bouquets_strategy == 3:
-			bfilename = self.cleanFilename(f"userbouquet.m3uiptv.{self.scheme}.tv")
+		if (self.create_bouquets_strategy == 3 or (self.link_group_bouquets and srefs_for_main)):
+			bfilename = self.cleanFilename(f"userbouquet.m3uiptv.{self.scheme}.{self.bouquet_ext}")
 			db.addOrUpdateBouquet(provider_name_for_titles, bfilename, srefs_for_main, False)
 
 		self.writeExampleBlacklist(examples)

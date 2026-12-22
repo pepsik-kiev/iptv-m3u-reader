@@ -617,11 +617,11 @@ class StalkerProvider(IPTVProcessor):
 				bouquet_prefix = "subbouquet"
 
 			if len(services) > 0:
-				bfilename = self.cleanFilename(f"{bouquet_prefix}.m3uiptv.{self.scheme}.{group[0]}.tv")
+				bfilename = self.cleanFilename(f"{bouquet_prefix}.m3uiptv.{self.scheme}.{group[0]}.{self.bouquet_ext}")
 				if group[0] in blacklist:
 					self.removeBouquet(bfilename)  # remove blacklisted bouquet if already exists
 					continue
-				if self.create_bouquets_strategy == 3:
+				if self.link_group_bouquets:
 					srefs_for_main.append(f'1:7:1:0:0:0:0:0:0:0:FROM BOUQUET "{bfilename}" ORDER BY bouquet')
 				provider_name_for_titles = self.iptv_service_provider
 				name_case_config = config.plugins.m3uiptv.bouquet_names_case.value
@@ -634,8 +634,8 @@ class StalkerProvider(IPTVProcessor):
 					bouquet_name = provider_name_for_titles
 				db.addOrUpdateBouquet(bouquet_name, bfilename, services, False)
 
-		if self.create_bouquets_strategy == 3:
-			bfilename = self.cleanFilename(f"userbouquet.m3uiptv.{self.scheme}.tv")
+		if (self.create_bouquets_strategy == 3 or (self.link_group_bouquets and srefs_for_main)):
+			bfilename = self.cleanFilename(f"userbouquet.m3uiptv.{self.scheme}.{self.bouquet_ext}")
 			db.addOrUpdateBouquet(provider_name_for_titles, bfilename, srefs_for_main, False)
 
 		if not self.ignore_vod:

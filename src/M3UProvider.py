@@ -249,8 +249,9 @@ class M3UProvider(IPTVProcessor):
 			provider_name_for_titles = provider_name_for_titles.upper()
 		# if a sorted "ALL" bouquet is requested it will be created here
 		sort_all = self.use_provider_tsid and self.user_provider_ch_num
+		srefs_for_main = []
 		if groups["ALL"] and sort_all:
-			bfilename = self.cleanFilename(f"userbouquet.m3uiptv.{self.scheme}.ALL.tv")
+			bfilename = self.cleanFilename(f"userbouquet.m3uiptv.{self.scheme}.ALL.{self.bouquet_ext}")
 			if "ALL" in blacklist:
 				self.removeBouquet(bfilename)  # remove blacklisted bouquet if already exists
 			else:
@@ -277,7 +278,6 @@ class M3UProvider(IPTVProcessor):
 		examples = []
 
 		groups_for_epg = {}  # mimic format used in XtreemProvider.py
-		srefs_for_main = []
 		bouquet_prefix = "userbouquet"
 		if self.create_bouquets_strategy == 3:
 			bouquet_prefix = "subbouquet"
@@ -287,11 +287,11 @@ class M3UProvider(IPTVProcessor):
 			if self.ch_order_strategy > 0:
 				srefs.sort(key=lambda x: (x[3] if self.ch_order_strategy == 1 else x[2]))
 			if len(srefs) > 0:
-				bfilename = self.cleanFilename(f"{bouquet_prefix}.m3uiptv.{self.scheme}.{groupName}.tv")
+				bfilename = self.cleanFilename(f"{bouquet_prefix}.m3uiptv.{self.scheme}.{groupName}.{self.bouquet_ext}")
 				if groupName in blacklist:
 					self.removeBouquet(bfilename)  # remove blacklisted bouquet if already exists
 					continue
-				if self.create_bouquets_strategy == 3:
+				if self.link_group_bouquets:
 					srefs_for_main.append(f'1:7:1:0:0:0:0:0:0:0:FROM BOUQUET "{bfilename}" ORDER BY bouquet')
 				bouquet_name = provider_name_for_titles + " - " + (_("All channels") if groupName == "ALL" else groupName)
 				if self.create_bouquets_strategy == 1:
@@ -303,22 +303,22 @@ class M3UProvider(IPTVProcessor):
 		if len(services) > 0:
 			if [1 for group in groups.values() if group]:  # Check if any groups are populated. "ALL" will always be present.
 				examples.append("UNCATEGORIZED")
-				bfilename = self.cleanFilename(f"{bouquet_prefix}.m3uiptv.{self.scheme}.UNCATEGORIZED.tv")
+				bfilename = self.cleanFilename(f"{bouquet_prefix}.m3uiptv.{self.scheme}.UNCATEGORIZED.{self.bouquet_ext}")
 				if "UNCATEGORIZED" in blacklist:
 					self.removeBouquet(bfilename)  # remove blacklisted bouquet if already exists
 				else:
-					if self.create_bouquets_strategy == 3:
+					if self.link_group_bouquets:
 						srefs_for_main.append(f'1:7:1:0:0:0:0:0:0:0:FROM BOUQUET "{bfilename}" ORDER BY bouquet')
 					db.addOrUpdateBouquet(provider_name_for_titles + " - UNCATEGORIZED", bfilename, [sref[0] for sref in services], False)
 			else:
-				bfilename = self.cleanFilename(f"{bouquet_prefix}.m3uiptv.{self.scheme}.tv")
+				bfilename = self.cleanFilename(f"{bouquet_prefix}.m3uiptv.{self.scheme}.{self.bouquet_ext}")
 				if self.create_bouquets_strategy == 3:
 					srefs_for_main.append(f'1:7:1:0:0:0:0:0:0:0:FROM BOUQUET "{bfilename}" ORDER BY bouquet')
 				db.addOrUpdateBouquet(provider_name_for_titles, bfilename, [sref[0] for sref in services], False)
 			groups_for_epg["EMPTY"] = ("UNCATEGORIZED", services)
 
-		if self.create_bouquets_strategy == 3:
-			bfilename = self.cleanFilename(f"userbouquet.m3uiptv.{self.scheme}.tv")
+		if (self.create_bouquets_strategy == 3 or (self.link_group_bouquets and srefs_for_main)):
+			bfilename = self.cleanFilename(f"userbouquet.m3uiptv.{self.scheme}.{self.bouquet_ext}")
 			db.addOrUpdateBouquet(provider_name_for_titles, bfilename, srefs_for_main, False)
 
 		self.writeExampleBlacklist(examples)

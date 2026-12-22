@@ -1,3 +1,4 @@
+from Components.SystemInfo import BoxInfo
 from Tools.Directories import resolveFilename, isPluginInstalled, SCOPE_CONFIG
 from os import path
 
@@ -24,6 +25,8 @@ USER_AGENTS = {"android": "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (K
 REQUEST_USER_AGENT = USER_AGENTS["windows"]
 
 SERVICEAPP_AVAILABLE = isPluginInstalled("ServiceApp")
+# Exteplayer3 options are always offered on OpenViX, elsewhere only when ServiceApp is installed
+EXTEPLAYER3_AVAILABLE = SERVICEAPP_AVAILABLE or BoxInfo.getItem("distro") == "openvix"
 
 # CatchUp types
 CATCHUP_DEFAULT = 1

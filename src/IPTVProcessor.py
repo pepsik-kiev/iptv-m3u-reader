@@ -6,7 +6,7 @@ from .epgimport_helper import epgimport_helper
 from .Variables import REQUEST_USER_AGENT, CATCHUP_DEFAULT, CATCHUP_DEFAULT_TEXT, CATCHUP_APPEND_TEXT, CATCHUP_SHIFT_TEXT, CATCHUP_XTREME_TEXT, CATCHUP_XTREME_TEXT_60, CATCHUP_STALKER_TEXT, \
 					   CATCHUP_FLUSSONIC_TEXT, CATCHUP_VOD_TEXT, USER_IPTV_PROVIDER_BLACKLIST_FILE, USER_IPTV_VOD_MOVIES_FILE, USER_IPTV_VOD_SERIES_FILE, USER_AGENTS, \
 					   USER_IPTV_MOVIE_CATEGORIES_FILE, USER_IPTV_SERIES_CATEGORIES_FILE, USER_IPTV_PROVIDER_VOD_MOVIES_BLACKLIST_FILE, \
-					   USER_IPTV_PROVIDER_VOD_SERIES_BLACKLIST_FILE, SERVICEAPP_AVAILABLE
+					   USER_IPTV_PROVIDER_VOD_SERIES_BLACKLIST_FILE, EXTEPLAYER3_AVAILABLE
 from .VoDItem import VoDItem
 from .picon import Fetcher
 from Components.config import config
@@ -252,7 +252,25 @@ class IPTVProcessor():
 	def getTempDir(self):
 		return path.join(path.realpath("/tmp"), "M3UIPTV", self.scheme)
 
+	@property
+	def bouquet_ext(self):
+		# images with iptv bouquet support (.iptv bouquets, shown in the providers list) have this config
+		return "iptv" if hasattr(config.misc, "show_iptv_bouquets") else "tv"
+
+	@property
+	def link_group_bouquets(self):
+		# only strategy 3 creates real subbouquets; its provider bouquet links them and is shown as the parent in the providers list. All other strategies stay flat lists
+		return self.create_bouquets_strategy == 3
+
+	def removeLegacyBouquets(self):
+		# bouquets generated as .tv by older versions would show up twice next to the new .iptv ones
+		if self.bouquet_ext != "tv":
+			from enigma import eDVBDB
+			eDVBDB.getInstance().removeBouquet(re.escape(self.cleanFilename(f"userbouquet.m3uiptv.{self.scheme}.")) + r".*[.]tv")
+			eDVBDB.getInstance().removeBouquet(re.escape(self.cleanFilename(f"subbouquet.m3uiptv.{self.scheme}.")) + r".*[.]tv")
+
 	def getPlaylistAndGenBouquet(self, callback=None):
+		self.removeLegacyBouquets()
 		if self.picon_gen_strategy == 1:
 			self.removePicons()
 
@@ -451,7 +469,7 @@ class IPTVProcessor():
 			f(self, error)
 
 	def generateChannelReference(self, type, tsid, url, name, stype=None):
-		if stype and stype in ["5001", "5002"] and not SERVICEAPP_AVAILABLE:
+		if stype and stype in ["5001", "5002"] and not EXTEPLAYER3_AVAILABLE:
 			stype = None
 		if self.custom_user_agent == "off":
 			return "%s:0:%s:%X:%X:1:CCCC0000:0:0:0:%s:%s•%s" % (stype or self.play_system, type, tsid, self.onid, url.replace(":", "%3a"), name, self.iptv_service_provider)
@@ -483,7 +501,7 @@ class IPTVProcessor():
 		return f"{':'.join(original_sref.split(':', 10)[:10])}:http%3a//m3u.iptv.com"
 
 	def constructCatchupSuffix(self, days, url, catchup_type, catchupstype=None):
-		if catchupstype and catchupstype in ["5001", "5002"] and not SERVICEAPP_AVAILABLE:
+		if catchupstype and catchupstype in ["5001", "5002"] and not EXTEPLAYER3_AVAILABLE:
 			catchupstype = None
 		if days.strip() and int(days) > 0:
 			days_int = int(days)
@@ -503,8 +521,9 @@ class IPTVProcessor():
 
 	def removeBouquets(self):
 		from enigma import eDVBDB
-		eDVBDB.getInstance().removeBouquet(re.escape(self.cleanFilename(f"userbouquet.m3uiptv.{self.scheme}.")) + r".*[.]tv")
-		eDVBDB.getInstance().removeBouquet(re.escape(self.cleanFilename(f"subbouquet.m3uiptv.{self.scheme}.")) + r".*[.]tv")
+		for ext in ("tv", "iptv"):
+			eDVBDB.getInstance().removeBouquet(re.escape(self.cleanFilename(f"userbouquet.m3uiptv.{self.scheme}.")) + r".*[.]" + ext + "$")
+			eDVBDB.getInstance().removeBouquet(re.escape(self.cleanFilename(f"subbouquet.m3uiptv.{self.scheme}.")) + r".*[.]" + ext + "$")
 
 	def removeBouquet(self, filename):
 		from enigma import eDVBDB
