@@ -54,7 +54,7 @@ except ImportError:
 			filename = "__"
 		return filename
 from Tools.Directories import fileExists
-from os import fsync, rename, path, makedirs, remove as remove_file
+from os import fsync, rename, path, makedirs, listdir, remove as remove_file
 import re
 import json
 import socket
@@ -175,6 +175,7 @@ class IPTVProcessor():
 		self.vod_movies = []
 		self.vod_series = {}
 		self.onBouquetCreated = []
+		self.written_bouquets = set()
 		self.onProgressChanged = []
 		self.progress_percentage = -1
 		self.update_status_callback = []  # for passing messages
@@ -464,7 +465,36 @@ class IPTVProcessor():
 	def generateXMLTVFile(self) -> bytes:
 		return None
 
+	def addOrUpdateBouquet(self, name, bfilename, services):
+		from enigma import eDVBDB
+		eDVBDB.getInstance().addOrUpdateBouquet(name, bfilename, services, False)
+		self.written_bouquets.add(bfilename)
+
+	def bouquetFilePattern(self, ext):
+		# matches userbouquet/subbouquet.m3uiptv.<scheme>[.<group>].<ext> for this provider only (not providers whose scheme merely starts the same)
+		return r"^(?:userbouquet|subbouquet)\." + re.escape(self.cleanFilename(f"m3uiptv.{self.scheme}")) + r"(?:\..+)?\." + ext + "$"
+
+	def removeStaleBouquets(self):
+		# remove this provider's bouquets that the build just finished did not write. Skipped when the build wrote nothing (e.g. failed download)
+		written = self.written_bouquets
+		self.written_bouquets = set()
+		if not written:
+			return
+		from enigma import eDVBDB
+		try:
+			files = listdir("/etc/enigma2")
+		except OSError:
+			return
+		patterns = [re.compile(self.bouquetFilePattern(ext)) for ext in ("tv", "iptv")]
+		for fname in files:
+			if fname not in written and any(p.match(fname) for p in patterns):
+				eDVBDB.getInstance().removeBouquet("^" + re.escape(fname) + "$")
+
 	def bouquetCreated(self, error):
+		if error is None:
+			self.removeStaleBouquets()
+		else:
+			self.written_bouquets = set()
 		for f in self.onBouquetCreated:
 			f(self, error)
 
@@ -522,8 +552,7 @@ class IPTVProcessor():
 	def removeBouquets(self):
 		from enigma import eDVBDB
 		for ext in ("tv", "iptv"):
-			eDVBDB.getInstance().removeBouquet(re.escape(self.cleanFilename(f"userbouquet.m3uiptv.{self.scheme}.")) + r".*[.]" + ext + "$")
-			eDVBDB.getInstance().removeBouquet(re.escape(self.cleanFilename(f"subbouquet.m3uiptv.{self.scheme}.")) + r".*[.]" + ext + "$")
+			eDVBDB.getInstance().removeBouquet(self.bouquetFilePattern(ext))
 
 	def removeBouquet(self, filename):
 		from enigma import eDVBDB

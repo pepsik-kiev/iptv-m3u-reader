@@ -171,11 +171,11 @@ class XtreemProvider(IPTVProcessor):
 					provider_name_for_titles = provider_name_for_titles.lower()
 				elif name_case_config == 2:
 					provider_name_for_titles = provider_name_for_titles.upper()
-				db.addOrUpdateBouquet(provider_name_for_titles + " - " + groupItem[0], bfilename, services, False)
+				self.addOrUpdateBouquet(provider_name_for_titles + " - " + groupItem[0], bfilename, services)
 
 		if (self.create_bouquets_strategy == 3 or (self.link_group_bouquets and srefs_for_main)):
 			bfilename = self.cleanFilename(f"userbouquet.m3uiptv.{self.scheme}.{self.bouquet_ext}")
-			db.addOrUpdateBouquet(provider_name_for_titles, bfilename, srefs_for_main, False)
+			self.addOrUpdateBouquet(provider_name_for_titles, bfilename, srefs_for_main)
 
 		self.writeExampleBlacklist(examples)
 		self.piconsDownload()

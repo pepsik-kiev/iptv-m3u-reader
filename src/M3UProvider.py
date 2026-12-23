@@ -273,7 +273,7 @@ class M3UProvider(IPTVProcessor):
 				bouquet_name = provider_name_for_titles + " - " + _("All channels")
 				if self.create_bouquets_strategy == 1:
 					bouquet_name = provider_name_for_titles
-				db.addOrUpdateBouquet(bouquet_name, bfilename, bouquet_list, False)
+				self.addOrUpdateBouquet(bouquet_name, bfilename, bouquet_list)
 
 		examples = []
 
@@ -297,7 +297,7 @@ class M3UProvider(IPTVProcessor):
 				if self.create_bouquets_strategy == 1:
 					bouquet_name = provider_name_for_titles
 				if groupName != "ALL" or not sort_all:  # "ALL" group is created here if NO sorting is requested
-					db.addOrUpdateBouquet(bouquet_name, bfilename, [sref[0] for sref in srefs], False)
+					self.addOrUpdateBouquet(bouquet_name, bfilename, [sref[0] for sref in srefs])
 				groups_for_epg[groupName] = (groupName, srefs)
 
 		if len(services) > 0:
@@ -309,17 +309,17 @@ class M3UProvider(IPTVProcessor):
 				else:
 					if self.link_group_bouquets:
 						srefs_for_main.append(f'1:7:1:0:0:0:0:0:0:0:FROM BOUQUET "{bfilename}" ORDER BY bouquet')
-					db.addOrUpdateBouquet(provider_name_for_titles + " - UNCATEGORIZED", bfilename, [sref[0] for sref in services], False)
+					self.addOrUpdateBouquet(provider_name_for_titles + " - UNCATEGORIZED", bfilename, [sref[0] for sref in services])
 			else:
 				bfilename = self.cleanFilename(f"{bouquet_prefix}.m3uiptv.{self.scheme}.{self.bouquet_ext}")
 				if self.create_bouquets_strategy == 3:
 					srefs_for_main.append(f'1:7:1:0:0:0:0:0:0:0:FROM BOUQUET "{bfilename}" ORDER BY bouquet')
-				db.addOrUpdateBouquet(provider_name_for_titles, bfilename, [sref[0] for sref in services], False)
+				self.addOrUpdateBouquet(provider_name_for_titles, bfilename, [sref[0] for sref in services])
 			groups_for_epg["EMPTY"] = ("UNCATEGORIZED", services)
 
 		if (self.create_bouquets_strategy == 3 or (self.link_group_bouquets and srefs_for_main)):
 			bfilename = self.cleanFilename(f"userbouquet.m3uiptv.{self.scheme}.{self.bouquet_ext}")
-			db.addOrUpdateBouquet(provider_name_for_titles, bfilename, srefs_for_main, False)
+			self.addOrUpdateBouquet(provider_name_for_titles, bfilename, srefs_for_main)
 
 		self.writeExampleBlacklist(examples)
 		self.piconsDownload()

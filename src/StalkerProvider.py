@@ -632,11 +632,11 @@ class StalkerProvider(IPTVProcessor):
 				bouquet_name = provider_name_for_titles + " - " + group[0]
 				if self.create_bouquets_strategy == 1:
 					bouquet_name = provider_name_for_titles
-				db.addOrUpdateBouquet(bouquet_name, bfilename, services, False)
+				self.addOrUpdateBouquet(bouquet_name, bfilename, services)
 
 		if (self.create_bouquets_strategy == 3 or (self.link_group_bouquets and srefs_for_main)):
 			bfilename = self.cleanFilename(f"userbouquet.m3uiptv.{self.scheme}.{self.bouquet_ext}")
-			db.addOrUpdateBouquet(provider_name_for_titles, bfilename, srefs_for_main, False)
+			self.addOrUpdateBouquet(provider_name_for_titles, bfilename, srefs_for_main)
 
 		if not self.ignore_vod:
 			self.getVoDMovies()
