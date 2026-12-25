@@ -252,6 +252,7 @@ class IPTVProcessor():
 		self.media_library_object = None
 		self.auto_updates = False
 		self.last_vod_update_time = 0
+		self.updating = False  # a bouquet update of this provider is running
 
 	def checkForNetwrok(self):
 		is_check_network_val = config.plugins.m3uiptv.check_internet.value
@@ -299,15 +300,22 @@ class IPTVProcessor():
 			eDVBDB.getInstance().removeBouquet(re.escape(self.cleanFilename(f"userbouquet.m3uiptv.{self.scheme}.")) + r".*[.]tv")
 			eDVBDB.getInstance().removeBouquet(re.escape(self.cleanFilename(f"subbouquet.m3uiptv.{self.scheme}.")) + r".*[.]tv")
 
-	def getPlaylistAndGenBouquet(self, callback=None):
+	def updateBouquets(self):
+		# runs getPlaylistAndGenBouquet() in a thread so the network requests don't block enigma2. Returns its Deferred, or None when an update of this provider is already running.
+		if self.updating:
+			return None
+		self.updating = True
+		return threads.deferToThread(self.getPlaylistAndGenBouquet).addBoth(self.updateBouquetsFinished)
+
+	def updateBouquetsFinished(self, result):
+		self.updating = False
+		return result
+
+	def getPlaylistAndGenBouquet(self):
 		self.removeLegacyBouquets()
 		if self.picon_gen_strategy == 1:
 			self.removePicons()
-
-		if callback:
-			threads.deferToThread(self.storePlaylistAndGenBouquet).addCallback(callback)
-		else:
-			self.storePlaylistAndGenBouquet()
+		self.storePlaylistAndGenBouquet()
 
 	def storePlaylistAndGenBouquet(self):
 		pass

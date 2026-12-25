@@ -2031,16 +2031,17 @@ class M3UIPTVManagerConfig(Screen):
 			provider = current[0]
 			providerObj = providers[provider]
 			providerObj.progress_percentage = -1
-			try:
-				providerObj.onBouquetCreated.append(self.onBouquetCreated)
-				providerObj.onProgressChanged.append(self.onProgressChanged)
-				providerObj.getPlaylistAndGenBouquet()
-			except Exception as ex:
-				import traceback
-				err = traceback.format_exc()
-				print("[M3UIPTV] Error has occurred during bouquet creation:", err)
-				self.updateDescription(_("%s: an error occurred during bouquet creation\n\nError type: %s") % (providerObj.iptv_service_provider, type(ex).__name__))
-				self.session.open(MessageBox, _("%s: an error occurred during bouquet creation\n\nError type: %s") % (providerObj.iptv_service_provider, type(ex).__name__), MessageBox.TYPE_ERROR)
+			if (deferred := providerObj.updateBouquets()) is None:
+				self.updateDescription(_("%s: bouquet creation is already running") % providerObj.iptv_service_provider)
+				return
+			providerObj.onBouquetCreated.append(self.onBouquetCreated)
+			providerObj.onProgressChanged.append(self.onProgressChanged)
+			deferred.addErrback(self.generateBouquetsFailed, providerObj)
+
+	def generateBouquetsFailed(self, failure, providerObj):
+		print("[M3UIPTV] Error has occurred during bouquet creation:", failure.getTraceback())
+		self.updateDescription(_("%s: an error occurred during bouquet creation\n\nError type: %s") % (providerObj.iptv_service_provider, failure.type.__name__))
+		self.session.open(MessageBox, _("%s: an error occurred during bouquet creation\n\nError type: %s") % (providerObj.iptv_service_provider, failure.type.__name__), MessageBox.TYPE_ERROR)
 
 	def onProgressChanged(self, result=None):
 		try:
@@ -2729,14 +2730,17 @@ class AutoScheduleTimer():
 
 	def doUpdate(self):
 		self.scheduletimer.stop()
-		for provider in providers:
-			providerObj = providers[provider]
-			if providerObj.auto_updates:
-				try:
-					providerObj.getPlaylistAndGenBouquet()
-					print(f"[M3UIPTV] Auto updating provider '{providerObj.iptv_service_provider}' succeeded")
-				except Exception as err:
-					print(f"[M3UIPTV] Auto updating provider '{providerObj.iptv_service_provider}' failed with error: {str(err)}")
+		self.updateNext([providerObj for providerObj in providers.values() if providerObj.auto_updates])
+
+	def updateNext(self, pending):  # the providers are updated one after the other
+		while pending:
+			providerObj = pending.pop(0)
+			if (deferred := providerObj.updateBouquets()) is None:
+				print(f"[M3UIPTV] Auto updating provider '{providerObj.iptv_service_provider}' skipped, an update is already running")
+				continue
+			deferred.addCallbacks(lambda result, providerObj=providerObj: print(f"[M3UIPTV] Auto updating provider '{providerObj.iptv_service_provider}' succeeded"), lambda failure, providerObj=providerObj: print(f"[M3UIPTV] Auto updating provider '{providerObj.iptv_service_provider}' failed with error: {failure.getErrorMessage()}"))
+			deferred.addBoth(lambda result: self.updateNext(pending))
+			return
 		self.setSchedule()
 
 
