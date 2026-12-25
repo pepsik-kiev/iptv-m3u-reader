@@ -2437,8 +2437,9 @@ class BouquetBlacklist(Screen):
 		blacklist = [x[0][1] for x in self["config"].list if x[0][3]]
 		self.providerObj.writeBlacklist(blacklist, self.blacklist_type)
 		if self.blacklist_type == 0:
-			for bouquet in blacklist:
-				self.providerObj.removeBouquet(self.providerObj.cleanFilename(f"userbouquet.m3uiptv.{self.providerObj.iptv_service_provider}.{bouquet}.{self.providerObj.bouquet_ext}"))
+			if self.providerObj.create_bouquets_strategy != 3:  # sub-bouquets are linked from the provider bouquet, the next build removes them with it
+				for bouquet in blacklist:
+					self.providerObj.removeBouquet(self.providerObj.cleanFilename(f"userbouquet.m3uiptv.{self.providerObj.scheme}.{bouquet}.{self.providerObj.bouquet_ext}"))
 		else:
 			try:  # apply the new VoD blacklist to the already loaded media library
 				self.providerObj.loadMedialLibraryItems()
