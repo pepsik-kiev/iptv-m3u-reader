@@ -603,6 +603,8 @@ class IPTVProcessor():
 			eDVBDB.getInstance().removeBouquet(self.bouquetFilePattern(ext))
 
 	def removeBouquet(self, filename):
+		if not fileExists("/etc/enigma2/" + filename):  # nothing to remove, and eDVBDB would read the whole folder to find that out
+			return
 		if not inMainThread():
 			return callInMainThread(self.removeBouquet, filename)
 		from enigma import eDVBDB
