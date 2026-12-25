@@ -194,8 +194,7 @@ class XtreemProvider(IPTVProcessor):
 		vodFile = USER_IPTV_VOD_MOVIES_FILE % self.scheme
 		json_string = self.loadFromFile(vodFile)
 		self.makeVodListFromJson(json_string)
-		for x in self.onProgressChanged:
-			x()
+		self.progressChanged()
 
 	def getVoDSeries(self):
 		self.vod_series = {}

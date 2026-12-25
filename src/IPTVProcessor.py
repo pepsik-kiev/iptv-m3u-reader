@@ -68,6 +68,33 @@ from datetime import datetime
 write_lock = threading.Lock()
 
 
+def inMainThread():
+	return threading.current_thread() is threading.main_thread()
+
+
+def callInMainThread(f, *args):
+	# eDVBDB, timers, screens, EPGImport and the providers file are only changed in the main thread. A thread (bouquet update, VoD lists)
+	# waits here while the main thread makes the call, gets its result or exception, and so runs in the same order as before.
+	result = []
+	done = threading.Event()
+
+	def call():
+		try:
+			result.append((True, f(*args)))
+		except Exception as err:
+			result.append((False, err))
+		done.set()
+
+	reactor.callFromThread(call)
+	while not done.wait(1):
+		if not reactor.running:  # enigma2 is shutting down and waits for the threads, the main thread won't make the call
+			raise RuntimeError("enigma2 is shutting down")
+	ok, value = result[0]
+	if not ok:
+		raise value
+	return value
+
+
 def constructCatchUpUrl(sref, url_play, stime, etime, duration):
 	now = time()
 	catchup_type = None
@@ -265,6 +292,8 @@ class IPTVProcessor():
 
 	def removeLegacyBouquets(self):
 		# bouquets generated as .tv by older versions would show up twice next to the new .iptv ones
+		if not inMainThread():
+			return callInMainThread(self.removeLegacyBouquets)
 		if self.bouquet_ext != "tv":
 			from enigma import eDVBDB
 			eDVBDB.getInstance().removeBouquet(re.escape(self.cleanFilename(f"userbouquet.m3uiptv.{self.scheme}.")) + r".*[.]tv")
@@ -352,6 +381,11 @@ class IPTVProcessor():
 		vodFile = USER_IPTV_VOD_SERIES_FILE % self.scheme
 		json_string = self.loadFromFile(vodFile)
 		self.makeVodSeriesDictFromJson(json_string)
+		self.progressChanged()
+
+	def progressChanged(self):
+		if not inMainThread():
+			return callInMainThread(self.progressChanged)
 		for x in self.onProgressChanged:
 			x()
 
@@ -466,6 +500,8 @@ class IPTVProcessor():
 		return None
 
 	def addOrUpdateBouquet(self, name, bfilename, services):
+		if not inMainThread():
+			return callInMainThread(self.addOrUpdateBouquet, name, bfilename, services)
 		from enigma import eDVBDB
 		eDVBDB.getInstance().addOrUpdateBouquet(name, bfilename, services, False)
 		self.written_bouquets.add(bfilename)
@@ -491,6 +527,8 @@ class IPTVProcessor():
 				eDVBDB.getInstance().removeBouquet("^" + re.escape(fname) + "$")
 
 	def bouquetCreated(self, error):
+		if not inMainThread():
+			return callInMainThread(self.bouquetCreated, error)
 		if error is None:
 			self.removeStaleBouquets()
 		else:
@@ -517,6 +555,8 @@ class IPTVProcessor():
 		epghelper.createChannelsFile(groups)
 
 	def generateEPGImportFiles(self, groups):
+		if not inMainThread():
+			return callInMainThread(self.generateEPGImportFiles, groups)
 		print("[M3UIPTV] Generating epg started.")
 		if not self.create_epg or not self.getEpgUrl():
 			print("[M3UIPTV] Generating epg aboreted. Seem no epg url or epg generation disabled.")
@@ -555,6 +595,8 @@ class IPTVProcessor():
 			eDVBDB.getInstance().removeBouquet(self.bouquetFilePattern(ext))
 
 	def removeBouquet(self, filename):
+		if not inMainThread():
+			return callInMainThread(self.removeBouquet, filename)
 		from enigma import eDVBDB
 		eDVBDB.getInstance().removeBouquet(re.escape(filename))
 
@@ -641,6 +683,8 @@ class IPTVProcessor():
 			self.picon_sref_database[stream_icon].append(ch_sref_picon)
 
 	def piconsDownload(self):
+		if not inMainThread():
+			return callInMainThread(self.piconsDownload)
 		if self.picons:
 			reactor.callInThread(piconsDownloadProcess, self)
 

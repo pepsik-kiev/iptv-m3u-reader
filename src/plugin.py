@@ -14,7 +14,7 @@ except ImportError:
 	pNavigation = None
 from Plugins.Plugin import PluginDescriptor
 from .M3UProvider import M3UProvider
-from .IPTVProcessor import IPTVProcessor
+from .IPTVProcessor import IPTVProcessor, inMainThread, callInMainThread
 from .XtreemProvider import XtreemProvider
 from .StalkerProvider import StalkerProvider
 from .TVHeadendProvider import TVHeadendProvider
@@ -423,6 +423,8 @@ def readProviders():
 
 
 def writeProviders():
+	if not inMainThread():
+		return callInMainThread(writeProviders)
 	xml = []
 	xml.append("<providers>\n")
 	for key, val in providers.items():

@@ -993,8 +993,7 @@ class StalkerProvider(IPTVProcessor):
 		vodFile = USER_IPTV_VOD_MOVIES_FILE % self.scheme
 		json_string = self.loadFromFile(vodFile)
 		self.makeVodListFromJson(json_string)
-		for x in self.onProgressChanged:
-			x()
+		self.progressChanged()
 
 	def loadInfoFromFile(self):
 		info_file = USER_IPTV_PROVIDER_INFO_FILE % self.scheme
