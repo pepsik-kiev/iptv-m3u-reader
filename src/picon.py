@@ -1,7 +1,13 @@
+from io import BytesIO
 from os import listdir, path, readlink, remove, symlink, makedirs as os_makedirs
 from requests import get
 from shutil import rmtree
 from concurrent.futures import ThreadPoolExecutor
+
+try:
+	from PIL import Image
+except ImportError:
+	Image = None
 
 from Components.config import config
 
@@ -9,6 +15,26 @@ from .Variables import REQUEST_USER_AGENT
 
 MAX_PICON_WORKERS = 16
 DEFAULT_PICON_WORKERS = 8
+MAX_PICON_SIZE = 400  # width and height; provider logos can be thousands of pixels, which is slow to decode and too big for the GPU
+
+
+def scalePicon(content):
+	# returns the PNG scaled down to fit MAX_PICON_SIZE x MAX_PICON_SIZE, or unchanged when it already fits or can't be scaled
+	if Image is None:
+		return content
+	try:
+		image = Image.open(BytesIO(content))  # reads the header only
+		if image.width <= MAX_PICON_SIZE and image.height <= MAX_PICON_SIZE:
+			return content
+		if image.mode not in ("RGB", "RGBA"):
+			image = image.convert("RGBA")  # palette and greyscale images can't be scaled smoothly, and this keeps the transparency
+		image.thumbnail((MAX_PICON_SIZE, MAX_PICON_SIZE))
+		output = BytesIO()
+		image.save(output, "PNG")
+		return output.getvalue()
+	except Exception as error:
+		print("[Fetcher] Error scaling picon: %s" % error)
+		return content
 
 
 def getPiconPath():
@@ -52,7 +78,7 @@ class Fetcher():
 						fail("Not a PNG image (content type: %s), Link: %s" % (response.headers.get("content-type"), url))
 					return
 				with open(piconname, "wb") as f:
-					f.write(content)
+					f.write(scalePicon(content))
 			success((url, file))
 		except Exception as error:
 			if callable(fail):
