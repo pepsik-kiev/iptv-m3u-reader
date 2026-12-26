@@ -17,8 +17,8 @@ from Tools.BoundFunction import boundFunction
 from Tools.Directories import resolveFilename, SCOPE_CURRENT_SKIN
 from Tools.LoadPixmap import LoadPixmap
 from Tools import Notifications
-from Components.SystemInfo import BoxInfo
 from .IPTVProcessor import constructCatchUpUrl
+from .Variables import HISILICON_4097
 from .IPTVProviders import processService as processIPTVService
 from time import time
 import datetime
@@ -372,7 +372,7 @@ class CatchupPlayer(MoviePlayer):
 	def getPosition(self):
 		if self.catchup_ref_type == 1:
 			return self.current_time_manual
-		elif BoxInfo.getItem("mediaservice") == "servicehisilicon" and self.catchup_ref_type == 4097:
+		elif HISILICON_4097 and self.catchup_ref_type == 4097:
 			return self.current_time_manual
 		seekable = self.getSeek()
 		if seekable is not None:
