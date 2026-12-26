@@ -28,6 +28,7 @@ SERVICEAPP_AVAILABLE = isPluginInstalled("ServiceApp")
 # Exteplayer3 options are always offered on OpenViX, elsewhere only when ServiceApp is installed
 EXTEPLAYER3_AVAILABLE = SERVICEAPP_AVAILABLE or BoxInfo.getItem("distro") == "openvix"
 HISILICON_4097 = BoxInfo.getItem("mediaservice") == "servicehisilicon" and not BoxInfo.getItem("FFPlayerFor4097")
+PLAYER_4097 = "FFPlayer" if BoxInfo.getItem("FFPlayerFor4097") else "HiSilicon" if HISILICON_4097 else "GStreamer"
 
 # CatchUp types
 CATCHUP_DEFAULT = 1
